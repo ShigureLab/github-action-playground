@@ -146,6 +146,13 @@ jobs:
                       }
                     }
                   }' -f repoId="$REPO_ID" -f base="$TARGET_BRANCH" -f head="$NEW_BRANCH" -f title="$NEW_TITLE" -f body="$NEW_BODY" || true)
+
+                CREATED_PR_URL=$(echo "$API_RESPONSE" | jq -r '.data.createPullRequest.pullRequest.url')
+
+                if [ "$CREATED_PR_URL" != "null" ] && [ -n "$CREATED_PR_URL" ]; then
+                  echo "Created PR: $CREATED_PR_URL"
+                  post_comment "✅ Cherry-pick successful! Created PR: $CREATED_PR_URL"
+
                   # Request review
                   gh pr review-request "$CREATED_PR_URL" --reviewer "$PR_AUTHOR" || true
                 else
