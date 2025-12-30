@@ -2,6 +2,7 @@ name: Cherry Pick
 
 on:
   pull_request_target:
+    branches: [main]
     types: [closed, labeled]
 
 permissions:
@@ -9,9 +10,18 @@ permissions:
   pull-requests: write
   issues: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   cherry-pick:
-    if: github.event.pull_request.merged == true
+    if: >
+      github.event.pull_request.merged == true &&
+      (
+        github.event.action == 'labeled' ||
+        contains(join(github.event.pull_request.labels.*.name, ' '), 'cherry-pick')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,6 +61,9 @@ jobs:
           git config user.name "$AUTHOR_NAME"
           git config user.email "$AUTHOR_EMAIL"
 
+          # Document automated cherry-pick behavior on the source PR
+          post_comment "Note: This pull request has been merged and is being cherry-picked automatically by a workflow. The cherry-pick commits will be authored as $AUTHOR_NAME (@$PR_AUTHOR), while the resulting cherry-pick pull request will be opened by an automation account using GITHUB_TOKEN."
+
           # Capture current SHA to return to later
           ORIGINAL_HEAD_SHA=$(git rev-parse HEAD)
 
@@ -63,7 +76,7 @@ jobs:
           fi
 
           # Loop through labels
-          echo "$LABELS" | while read -r label; do
+          while read -r label; do
             if [[ "$label" == cherry-pick:* ]]; then
               TARGET_BRANCH=$(echo "${label#cherry-pick:}" | xargs)
 
@@ -125,7 +138,7 @@ jobs:
 
           Cherry-pick of #$PR_NUMBER
 
-          Close and reopen this PR to trigger CIs."
+          Close and reopen this PR to trigger CI checks."
 
               # Check if PR already exists
               EXISTING_PR=$(gh pr list --base "$TARGET_BRANCH" --head "$NEW_BRANCH" --json url --jq '.[0].url')
@@ -152,7 +165,7 @@ jobs:
                 else
                   echo "Failed to create PR."
                   post_comment "❌ Cherry-pick failed: Could not create PR to \`$TARGET_BRANCH\`."
-                  exit 1
+                  continue
                 fi
               fi
 
@@ -160,4 +173,4 @@ jobs:
               git checkout "$ORIGINAL_HEAD_SHA"
               git branch -D "$NEW_BRANCH"
             fi
-          done
+          done <<< "$LABELS"
