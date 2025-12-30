@@ -68,8 +68,8 @@ jobs:
               TARGET_BRANCH=$(echo "${label#cherry-pick:}" | xargs)
 
               if [ -z "$TARGET_BRANCH" ]; then
-                 echo "Empty target branch for label '$label', skipping."
-                 continue
+                echo "Empty target branch for label '$label', skipping."
+                continue
               fi
 
               echo "Processing cherry-pick to $TARGET_BRANCH"
@@ -123,9 +123,9 @@ jobs:
               NEW_TITLE="[$TARGET_BRANCH] $PR_TITLE"
               NEW_BODY="$PR_BODY
 
-              Cherry-pick of #$PR_NUMBER
+          Cherry-pick of #$PR_NUMBER
 
-              Close and reopen this PR to trigger CIs."
+          Close and reopen this PR to trigger CIs."
 
               # Check if PR already exists
               EXISTING_PR=$(gh pr list --base "$TARGET_BRANCH" --head "$NEW_BRANCH" --json url --jq '.[0].url')
