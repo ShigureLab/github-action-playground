@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -24,6 +24,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
@@ -100,16 +101,16 @@ jobs:
                 echo "Standard cherry-pick failed, trying with -m 1 (for merge commits)..."
                 git cherry-pick --abort
                 if git cherry-pick -m 1 "$MERGE_COMMIT_SHA"; then
-                   echo "Cherry-pick with -m 1 successful."
+                  echo "Cherry-pick with -m 1 successful."
                 else
-                   echo "Cherry-pick failed."
-                   git cherry-pick --abort
-                   post_comment "❌ Cherry-pick failed: Conflicts detected when cherry-picking to \`$TARGET_BRANCH\`. Please resolve manually."
+                  echo "Cherry-pick failed."
+                  git cherry-pick --abort
+                  post_comment "❌ Cherry-pick failed: Conflicts detected when cherry-picking to \`$TARGET_BRANCH\`. Please resolve manually."
 
-                   # Cleanup
-                   git checkout "$ORIGINAL_HEAD_SHA"
-                   git branch -D "$NEW_BRANCH"
-                   continue
+                  # Cleanup
+                  git checkout "$ORIGINAL_HEAD_SHA"
+                  git branch -D "$NEW_BRANCH"
+                  continue
                 fi
               fi
 
@@ -120,6 +121,11 @@ jobs:
 
               # Create PR
               NEW_TITLE="[$TARGET_BRANCH] $PR_TITLE"
+              NEW_BODY="$PR_BODY
+
+              Cherry-pick of #$PR_NUMBER
+
+              Close and reopen this PR to trigger CIs."
 
               # Check if PR already exists
               EXISTING_PR=$(gh pr list --base "$TARGET_BRANCH" --head "$NEW_BRANCH" --json url --jq '.[0].url')
@@ -139,14 +145,7 @@ jobs:
                         url
                       }
                     }
-                  }' -f repoId="$REPO_ID" -f base="$TARGET_BRANCH" -f head="$NEW_BRANCH" -f title="$NEW_TITLE" -f body="Cherry-pick of #$PR_NUMBER" || true)
-
-                CREATED_PR_URL=$(echo "$API_RESPONSE" | jq -r '.data.createPullRequest.pullRequest.url')
-
-                if [ "$CREATED_PR_URL" != "null" ] && [ -n "$CREATED_PR_URL" ]; then
-                  echo "Created PR: $CREATED_PR_URL"
-                  post_comment "✅ Cherry-pick successful! Created PR: $CREATED_PR_URL"
-
+                  }' -f repoId="$REPO_ID" -f base="$TARGET_BRANCH" -f head="$NEW_BRANCH" -f title="$NEW_TITLE" -f body="$NEW_BODY" || true)
                   # Request review
                   gh pr review-request "$CREATED_PR_URL" --reviewer "$PR_AUTHOR" || true
                 else
