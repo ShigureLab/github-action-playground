@@ -134,29 +134,23 @@ jobs:
                 echo "PR already exists: $EXISTING_PR"
                 post_comment "ℹ️ Cherry-pick PR already exists: $EXISTING_PR"
               else
-                # Use GraphQL to create PR to handle partial failures (e.g. CI trigger permissions)
-                # This allows retrieving the PR URL even if the API returns "Resource not accessible" errors
-                REPO_ID=$(gh repo view --json id -q .id)
+                # Create PR using gh CLI, ignoring errors because of "Resource not accessible" false positives
+                gh pr create --base "$TARGET_BRANCH" --head "$NEW_BRANCH" --title "$NEW_TITLE" --body "$NEW_BODY" || true
 
-                API_RESPONSE=$(gh api graphql -f query='
-                  mutation CreatePR($repoId: ID!, $base: String!, $head: String!, $title: String!, $body: String!) {
-                    createPullRequest(input: {repositoryId: $repoId, baseRefName: $base, headRefName: $head, title: $title, body: $body}) {
-                      pullRequest {
-                        url
-                      }
-                    }
-                  }' -f repoId="$REPO_ID" -f base="$TARGET_BRANCH" -f head="$NEW_BRANCH" -f title="$NEW_TITLE" -f body="$NEW_BODY" || true)
+                # Wait a bit for eventual consistency
+                sleep 2
 
-                CREATED_PR_URL=$(echo "$API_RESPONSE" | jq -r '.data.createPullRequest.pullRequest.url')
+                # Search for the created PR
+                CREATED_PR_URL=$(gh pr list --head "$NEW_BRANCH" --state all --json url --jq '.[0].url')
 
-                if [ "$CREATED_PR_URL" != "null" ] && [ -n "$CREATED_PR_URL" ]; then
+                if [ -n "$CREATED_PR_URL" ]; then
                   echo "Created PR: $CREATED_PR_URL"
                   post_comment "✅ Cherry-pick successful! Created PR: $CREATED_PR_URL"
 
                   # Request review
                   gh pr review-request "$CREATED_PR_URL" --reviewer "$PR_AUTHOR" || true
                 else
-                  echo "Failed to create PR. Response: $API_RESPONSE"
+                  echo "Failed to create PR."
                   post_comment "❌ Cherry-pick failed: Could not create PR to \`$TARGET_BRANCH\`."
                   exit 1
                 fi
