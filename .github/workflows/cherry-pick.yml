@@ -145,9 +145,7 @@ jobs:
 
               NEW_BODY="$PR_BODY
 
-          Cherry-pick of #$PR_NUMBER
-
-          Close and reopen this PR to trigger CI checks."
+          Cherry-pick of #$PR_NUMBER to \`$TARGET_BRANCH\`."
 
               # Prepare head ref for PR creation (owner:branch)
               HEAD_REF="${BOT_USERNAME}:${NEW_BRANCH}"
