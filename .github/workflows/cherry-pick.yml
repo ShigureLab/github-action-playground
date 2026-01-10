@@ -136,7 +136,13 @@ jobs:
               git push "$FORK_URL_AUTH" "$NEW_BRANCH" --force
 
               # Create PR
-              NEW_TITLE="[$TARGET_BRANCH] $PR_TITLE"
+              # If PR_TITLE starts with "[", don't insert an extra space.
+              if [ "${PR_TITLE:0:1}" = "[" ]; then
+                NEW_TITLE="[$TARGET_BRANCH]$PR_TITLE"
+              else
+                NEW_TITLE="[$TARGET_BRANCH] $PR_TITLE"
+              fi
+
               NEW_BODY="$PR_BODY
 
           Cherry-pick of #$PR_NUMBER
